@@ -66,11 +66,34 @@
       p.problem || feats
         ? `<details><summary>Problem and key features</summary>${p.problem ? `<p><strong>Problem:</strong> ${esc(p.problem)}</p>` : ""}${feats ? `<ul>${feats}</ul>` : ""}</details>`
         : "";
-    return `<article class="card reveal" data-category="${esc(p.category || "Other")}">
+
+    // Determine the card-level link target
+    const cardHref = safeLink(p.url)
+      ? p.url
+      : safeLink(p.github)
+        ? p.github
+        : safeLink(p.demo)
+          ? p.demo
+          : "";
+    const isExternal = /^https?:\/\//i.test(cardHref);
+    const linkAttrs = isExternal
+      ? `href="${esc(cardHref)}" target="_blank" rel="noopener"`
+      : `href="${esc(cardHref)}"`;
+
+    const inner = `
       <img class="thumb" loading="lazy" width="640" height="400" src="${p.image ? url(p.image) : PLACEHOLDER}" alt="${p.image ? esc(p.title) + " screenshot" : ""}">
-      <div class="card-body"><span class="badge">${esc(p.category || "Other")}</span><h3>${esc(p.title || "Untitled")}</h3>
-      ${p.description ? `<p>${esc(p.description)}</p>` : ""}${details}${tech ? `<ul class="tags">${tech}</ul>` : ""}
-      ${links ? `<div class="card-actions">${links}</div>` : ""}</div></article>`;
+      <div class="card-body">
+        <span class="badge">${esc(p.category || "Other")}</span>
+        <h3>${esc(p.title || "Untitled")}</h3>
+        ${p.description ? `<p>${esc(p.description)}</p>` : ""}
+        ${details}
+        ${tech ? `<ul class="tags">${tech}</ul>` : ""}
+        ${links ? `<div class="card-actions">${links}</div>` : ""}
+      </div>`;
+
+    return cardHref
+      ? `<a class="card card-link reveal" data-category="${esc(p.category || "Other")}" ${linkAttrs}>${inner}</a>`
+      : `<article class="card reveal" data-category="${esc(p.category || "Other")}">${inner}</article>`;
   }
 
   function certificateCard(c) {
@@ -223,6 +246,31 @@
     items.forEach((i) => io.observe(i));
   }
 
+  function setupCardLinks() {
+    const grid = $("#project-grid");
+    if (!grid) return;
+    grid.addEventListener("click", (e) => {
+      // Ignore clicks on real links/buttons/details
+      if (e.target.closest("a, button, summary, details")) return;
+      const card = e.target.closest(".card[data-href]");
+      if (!card) return;
+      const href = card.dataset.href;
+      if (/^https?:\/\//i.test(href)) window.open(href, "_blank", "noopener");
+      else location.href = href;
+    });
+    grid.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const card = e.target.closest(".card[data-href]");
+      if (!card || e.target.closest("a, button, summary, details")) return;
+      e.preventDefault();
+      card.click();
+    });
+    grid.querySelectorAll(".card[data-href]").forEach((c) => {
+      c.tabIndex = 0;
+      c.style.cursor = "pointer";
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     const reg = getRegistry();
     render(
@@ -247,6 +295,7 @@
     setupModal();
     setupNav();
     setupReveal();
+    setupCardLinks();
     const year = $("#year");
     if (year) year.textContent = new Date().getFullYear();
   });
